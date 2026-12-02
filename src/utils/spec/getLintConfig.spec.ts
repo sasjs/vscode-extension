@@ -6,19 +6,17 @@ import * as fileModule from '../file'
 import { getLintConfig } from '../getLintConfig'
 
 jest.mock('vscode', () => ({
-  workspace: { getConfiguration: jest.fn() }
+  Uri: { file: jest.fn((fsPath: string) => ({ fsPath })) },
+  workspace: { getConfiguration: jest.fn(), getWorkspaceFolder: jest.fn() }
 }))
 
-jest.mock('@sasjs/utils', () => ({
-  ...jest.requireActual('@sasjs/utils'),
-  fileExists: jest.fn()
-}))
+jest.mock('../configFileExists', () => ({ configFileExists: jest.fn() }))
 
 jest.mock('../file', () => ({ readFile: jest.fn() }))
 
 const mockedReadFile = fileModule.readFile as jest.Mock
 const mockedGetConfiguration = workspace.getConfiguration as jest.Mock
-const mockedFileExists = require('@sasjs/utils').fileExists as jest.Mock
+const mockedFileExists = require('../configFileExists').configFileExists as jest.Mock
 
 const homeConfig = path.join(os.homedir(), '.sasjslint')
 const projectConfig = path.join('/project', '.sasjslint')
@@ -39,6 +37,57 @@ beforeEach(() => {
 })
 
 describe('getLintConfig', () => {
+  it('selects the closest config above the SAS document, not the workspace config', async () => {
+    const document = path.join('/project', 'nested', 'deep', 'program.sas')
+    const nearest = path.join('/project', 'nested', '.sasjslint')
+    mockedFileExists.mockImplementation(async (filePath: string) =>
+      filePath === nearest || filePath === projectConfig
+    )
+    mockedReadFile.mockImplementation(async (filePath: string) =>
+      JSON.stringify({ indentationMultiple: filePath === nearest ? 7 : 4 })
+    )
+
+    const config = await getLintConfig(document)
+
+    expect(config.indentationMultiple).toBe(7)
+    expect(mockedReadFile).toHaveBeenCalledWith(nearest)
+  })
+
+  it('uses the nearest config for each file in a multi-root workspace', async () => {
+    const first = path.join('/workspace-one', '.sasjslint')
+    const second = path.join('/workspace-two', '.sasjslint')
+    mockedFileExists.mockImplementation(async (filePath: string) =>
+      filePath === first || filePath === second
+    )
+    mockedReadFile.mockImplementation(async (filePath: string) =>
+      JSON.stringify({ indentationMultiple: filePath === first ? 2 : 4 })
+    )
+
+    expect((await getLintConfig(path.join('/workspace-one', 'a.sas'))).indentationMultiple).toBe(2)
+    expect((await getLintConfig(path.join('/workspace-two', 'b.sas'))).indentationMultiple).toBe(4)
+  })
+
+  it('does not fall through a malformed closest config to an ancestor', async () => {
+    const nearest = path.join('/project', 'nested', '.sasjslint')
+    mockedFileExists.mockImplementation(async (filePath: string) =>
+      filePath === nearest || filePath === projectConfig
+    )
+    mockedReadFile.mockResolvedValue('not json')
+    await expect(getLintConfig(path.join('/project', 'nested', 'file.sas')))
+      .rejects.toThrow(nearest)
+    expect(mockedReadFile).toHaveBeenCalledTimes(1)
+  })
+
+  it('scopes fallback settings and ignore roots to the document workspace', async () => {
+    const document = path.join('/other', 'nested', 'file.sas')
+    const uri = { fsPath: document }
+    ;(workspace as any).getWorkspaceFolder = jest.fn(() => ({ uri: { fsPath: '/other' } }))
+    ;(require('vscode').Uri as any).file.mockReturnValue(uri)
+    const config = await getLintConfig(document)
+    expect(mockedGetConfiguration).toHaveBeenCalledWith('sasjs-for-vscode', uri)
+    expect(require('../getLintConfig').getLintConfigRoot(config)).toBe('/other')
+  })
+
   it('falls back to the default configuration', async () => {
     const config = await getLintConfig()
 
@@ -91,6 +140,11 @@ describe('getLintConfig', () => {
     // the pointer an editor then resolves - the linter's own address, not the
     // cli.sasjs.io document that only $refs it
     expect(error.message).toContain(lintSchemaUrl)
+  })
+
+  it('does not silently skip a config when discovery gets a permission error', async () => {
+    mockedFileExists.mockRejectedValue(Object.assign(new Error('permission denied'), { code: 'EACCES' }))
+    await expect(getLintConfig('/project/file.sas')).rejects.toThrow('permission denied')
   })
 
   it('reports a config that is present but cannot be read', async () => {

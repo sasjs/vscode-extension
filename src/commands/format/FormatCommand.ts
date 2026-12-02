@@ -86,7 +86,9 @@ export class FormatCommand {
         // leaves it untouched and says why. A failure inside formatText is a
         // different thing and is left to reach the provider as before.
         try {
-          lintConfig = await getLintConfig()
+          lintConfig = await getLintConfig(
+            document.uri?.scheme === 'file' ? document.uri.fsPath : undefined
+          )
         } catch (error) {
           reportLintConfigError(error)
 

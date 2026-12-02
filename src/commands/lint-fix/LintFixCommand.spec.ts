@@ -1,6 +1,6 @@
 import * as vscode from 'vscode'
 import { formatText, LintConfig } from '@sasjs/lint'
-import { getLintConfig } from '../../utils/getLintConfig'
+import { getLintConfig, getLintConfigRoot, getWorkspaceIgnoreRoot } from '../../utils/getLintConfig'
 
 jest.mock('vscode', () => ({
   Uri: class Uri {
@@ -25,7 +25,7 @@ jest.mock('vscode', () => ({
   window: { activeTextEditor: undefined, showErrorMessage: jest.fn(), showWarningMessage: jest.fn() }
 }))
 jest.mock('@sasjs/lint', () => ({ ...jest.requireActual('@sasjs/lint'), formatText: jest.fn() }))
-jest.mock('../../utils/getLintConfig', () => ({ getLintConfig: jest.fn() }))
+jest.mock('../../utils/getLintConfig', () => ({ getLintConfig: jest.fn(), getLintConfigRoot: jest.fn(), getWorkspaceIgnoreRoot: jest.fn() }))
 
 const register = vscode.commands.registerCommand as jest.Mock
 const config = getLintConfig as jest.Mock
@@ -36,6 +36,8 @@ const warning = vscode.window.showWarningMessage as jest.Mock
 beforeEach(() => {
   ;(vscode.window as any).activeTextEditor = undefined
   config.mockResolvedValue(new LintConfig())
+  ;(getLintConfigRoot as jest.Mock).mockReturnValue(process.cwd())
+  ;(getWorkspaceIgnoreRoot as jest.Mock).mockReturnValue(process.cwd())
   format.mockImplementation(jest.requireActual('@sasjs/lint').formatText)
 })
 
@@ -66,6 +68,13 @@ test('fixes the unsaved buffer using the real rules without reprinting or saving
     end: { offset: 'data x;  \nrun;\n'.length }
   }), expect.stringContaining('data x;\nrun;\n'))
   expect(document.save).not.toHaveBeenCalled()
+})
+
+test('uses the document path to find lint-fix configuration', async () => {
+  const { document, handler } = setup()
+  Object.assign(document.uri, { scheme: 'file', fsPath: require('path').join(process.cwd(), 'program.sas') })
+  await handler()
+  expect(config).toHaveBeenCalledWith(document.uri.fsPath)
 })
 
 test('does not fix a file ignored by lint configuration', async () => {

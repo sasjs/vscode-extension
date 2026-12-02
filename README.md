@@ -149,17 +149,21 @@ Rules can be configured by creating a `.sasjslint` file in the root of your proj
 }
 ```
 
-Settings in the project (workspace) root (`.sasjslint`) take the highest precedence, followed by:
+For a local SAS file, the extension searches for `.sasjslint` in the file's directory and then each parent directory, using the first one found. If none is found, the precedence is:
 
-* User Home directory (`~/.sasjslint`)
-* VS Code (extension) settings (`sasjs-for-vscode.lintConfig`) - used only when neither `.sasjslint` file can be read
+* User home directory (`~/.sasjslint`)
+* VS Code extension setting (`sasjs-for-vscode.lintConfig`)
 * Default settings (see https://github.com/sasjs/lint#sas-lint-settings)
+
+A selected file is not merged with another configuration, and an unreadable or invalid selected file is reported instead of falling back. For unsaved or non-file documents, the search starts at the extension's project directory. Unlike the editor, `sasjs lint` searches from its working directory. After changing a config file, edit or switch back to the SAS document to refresh its diagnostics.
+
+For lint and lint-fix, `ignoreList` is relative to the selected configuration directory, or to the workspace folder for a home or editor-setting fallback. The extension considers `.gitignore` in the selected configuration directory, the workspace folder, and the nearest ancestor project above the workspace. A nested negation cannot re-include a file inside an ignored parent directory. Format does not skip ignored files.
 
 ### Formatting
 
 Two buttons rewrite a SAS file, because they are two different jobs. **Fix Lint Issues** (the wand) applies the fixes a rule can make on its own - among them trailing spaces, line endings, the Doxygen header, the macro name in `%mend`, and the macro declarations a header lists but the file never invokes, which are removed from the header. **Format** (the alignment icon) lays the program out first - statement breaks, indentation and the boundaries between macro calls - and then runs those same fixes over the layout. A finding a rule cannot fix on its own, such as a tab used for indentation or a line over the length limit, is reported and left to you by both.
 
-Both sit in the editor title bar and in the command palette ('SASjs: Fix Lint Issues' and 'SASjs: Format'). Both read their rules from the workspace's `.sasjslint`, falling back to `~/.sasjslint` and then the extension setting, as described above.
+Both sit in the editor title bar and in the command palette ('SASjs: Fix Lint Issues' and 'SASjs: Format'). Both use the configuration selected for the document as described above. Fix Lint Issues respects the selected configuration's ignore rules; Format can still format an ignored file.
 ![format](https://user-images.githubusercontent.com/2980428/117260252-c9b5a300-ae46-11eb-9e7e-f70b9166fbbe.gif)
 
 Formatting can also be applied automatically to files on save/paste, from the Settings menu.

@@ -142,7 +142,8 @@
         },
         "sasjs-for-vscode.lintConfig": {
           "type": "object",
-          "description": "This represents that the target is configured at project level (sasjs/sasjsconfig.json) or globally (~/.sasjsrc)."
+          "scope": "resource",
+          "description": "Lint settings used when no .sasjslint file is found."
         },
         "sasjs-for-vscode.logNotableNotes": {
           "type": "boolean",
@@ -341,6 +342,7 @@
     "@sasjs/utils": "4.13.2",
     "axios": "1.21.1",
     "dotenv": "18.0.10",
+    "ignore": "7.0.14",
     "node-graphviz": "0.1.1",
     "shelljs.exec": "1.1.8",
     "vscode-languageclient": "11.0.0"

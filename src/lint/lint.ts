@@ -1,13 +1,13 @@
 import * as vscode from 'vscode'
 import {
   lintText,
-  isIgnored,
   applyLintOverride,
   Diagnostic,
   Severity,
   LintConfig
 } from '@sasjs/lint'
-import { getLintConfig } from '../utils/getLintConfig'
+import { getLintConfig, getLintConfigRoot, getWorkspaceIgnoreRoot } from '../utils/getLintConfig'
+import { isIgnoredForConfig } from '../utils/isIgnoredForConfig'
 import {
   clearLintConfigError,
   reportLintConfigError
@@ -36,7 +36,9 @@ export const lint = async (textEditor?: vscode.TextEditor): Promise<void> => {
   let lintConfig: LintConfig
 
   try {
-    lintConfig = await getLintConfig()
+    lintConfig = await getLintConfig(
+      document.uri.scheme === 'file' ? document.uri.fsPath : undefined
+    )
     if (!isCurrent()) {
       return
     }
@@ -63,7 +65,8 @@ export const lint = async (textEditor?: vscode.TextEditor): Promise<void> => {
   try {
     const filePath = document.uri.fsPath
     const isFile = document.uri.scheme === 'file'
-    const ignored = isFile && (await isIgnored(filePath, lintConfig))
+    const root = isFile ? getLintConfigRoot(lintConfig) : ''
+    const ignored = isFile && (await isIgnoredForConfig(filePath, lintConfig, root, getWorkspaceIgnoreRoot(filePath, root)))
     if (!isCurrent()) {
       return
     }
