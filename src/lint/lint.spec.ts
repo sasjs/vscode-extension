@@ -1,5 +1,6 @@
 import * as vscode from 'vscode'
-import { lintText, isIgnored, applyLintOverride, Severity } from '@sasjs/lint'
+import { lintText, applyLintOverride, Severity } from '@sasjs/lint'
+import { isIgnoredForConfig } from '../utils/isIgnoredForConfig'
 import * as lintConfigModule from '../utils/getLintConfig'
 import { clearLintIssues, lint } from './lint'
 
@@ -27,10 +28,11 @@ jest.mock('@sasjs/lint', () => ({
   applyLintOverride: jest.fn(() => ({ pathLintRules: [] }))
 }))
 
-jest.mock('../utils/getLintConfig', () => ({ getLintConfig: jest.fn() }))
+jest.mock('../utils/getLintConfig', () => ({ getLintConfig: jest.fn(), getLintConfigRoot: jest.fn(), getWorkspaceIgnoreRoot: jest.fn() }))
+jest.mock('../utils/isIgnoredForConfig')
 
 const mockedLintText = lintText as jest.Mock
-const mockedIsIgnored = isIgnored as jest.Mock
+const mockedIsIgnored = isIgnoredForConfig as jest.Mock
 const mockedApplyOverride = applyLintOverride as jest.Mock
 const mockedGetLintConfig = lintConfigModule.getLintConfig as jest.Mock
 const mockedCreateCollection = vscode.languages
@@ -67,6 +69,8 @@ beforeEach(() => {
   process.chdir = jest.fn()
   mockedCreateCollection.mockReturnValue(collection)
   mockedGetLintConfig.mockResolvedValue({})
+  ;(lintConfigModule.getLintConfigRoot as jest.Mock).mockReturnValue('/project')
+  ;(lintConfigModule.getWorkspaceIgnoreRoot as jest.Mock).mockReturnValue('/project')
   mockedLintText.mockResolvedValue([])
   mockedIsIgnored.mockResolvedValue(false)
   mockedApplyOverride.mockReturnValue({ pathLintRules: [] })
@@ -101,8 +105,9 @@ describe('lint', () => {
 
     await lint(textEditor)
 
+    expect(mockedGetLintConfig).toHaveBeenCalledWith('/project/programs/load.sas')
     expect(mockedLintText).toHaveBeenCalledWith('unsaved SAS code', {})
-    expect(mockedIsIgnored).toHaveBeenCalledWith('/project/programs/load.sas', {})
+    expect(mockedIsIgnored).toHaveBeenCalledWith('/project/programs/load.sas', {}, '/project', '/project')
     expect(mockedApplyOverride).toHaveBeenCalledWith('unsaved SAS code', {})
     const [uri, diagnostics] = collection.set.mock.calls[0]
     expect(uri).toBe(document.uri)

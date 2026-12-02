@@ -4,7 +4,7 @@ import * as path from 'path'
 import * as vscode from 'vscode'
 import { LintConfig, lintFile } from '@sasjs/lint'
 import { lint } from './lint'
-import { getLintConfig } from '../utils/getLintConfig'
+import { getLintConfig, getLintConfigRoot, getWorkspaceIgnoreRoot } from '../utils/getLintConfig'
 
 jest.mock('vscode', () => ({
   Position: class { constructor(public line: number, public character: number) {} },
@@ -14,7 +14,11 @@ jest.mock('vscode', () => ({
   window: { showErrorMessage: jest.fn() },
   languages: { createDiagnosticCollection: jest.fn() }
 }))
-jest.mock('../utils/getLintConfig', () => ({ getLintConfig: jest.fn() }))
+jest.mock('../utils/getLintConfig', () => ({
+  getLintConfig: jest.fn(),
+  getLintConfigRoot: jest.fn(),
+  getWorkspaceIgnoreRoot: jest.fn()
+}))
 
 // lint caches one collection for the lifetime of the module.
 const collection = { set: jest.fn(), clear: jest.fn(), delete: jest.fn() }
@@ -29,6 +33,8 @@ it('combines the dirty buffer with filename diagnostics and its inline path over
   const set = collection.set
   ;(vscode.languages.createDiagnosticCollection as jest.Mock).mockReturnValue(collection)
   ;(getLintConfig as jest.Mock).mockResolvedValue(new LintConfig({}))
+  ;(getLintConfigRoot as jest.Mock).mockReturnValue(root)
+  ;(getWorkspaceIgnoreRoot as jest.Mock).mockReturnValue(root)
   ;(vscode.workspace as any).workspaceFolders = [{ uri: { fsPath: root } }]
   const editor = (text: string, version: number) => ({
     document: {
@@ -67,6 +73,8 @@ it('reports a real lint finding in unsaved text without writing the saved file',
   ;(vscode.languages.createDiagnosticCollection as jest.Mock).mockReturnValue(collection)
   const config = new LintConfig({})
   ;(getLintConfig as jest.Mock).mockResolvedValue(config)
+  ;(getLintConfigRoot as jest.Mock).mockReturnValue(root)
+  ;(getWorkspaceIgnoreRoot as jest.Mock).mockReturnValue(root)
   ;(vscode.workspace as any).workspaceFolders = [{ uri: { fsPath: root } }]
 
   try {

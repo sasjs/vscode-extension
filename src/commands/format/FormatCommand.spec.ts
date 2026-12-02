@@ -141,6 +141,14 @@ describe('FormatCommand', () => {
     )
   })
 
+  it('uses the document path to find formatting configuration', async () => {
+    const uri = { scheme: 'file', fsPath: '/project/nested/program.sas' }
+    await new FormatCommand(async () => jest.fn()).initialise({ subscriptions: [] })
+    const provider = mockedRegister.mock.calls[mockedRegister.mock.calls.length - 1][1]
+    await provider.provideDocumentFormattingEdits({ ...document, uri })
+    expect(mockedGetLintConfig).toHaveBeenCalledWith(uri.fsPath)
+  })
+
   it('allows formatting a document containing inline data', async () => {
     await new FormatCommand(async () => jest.fn()).initialise({ subscriptions: [] })
     const provider = mockedRegister.mock.calls[mockedRegister.mock.calls.length - 1][1]

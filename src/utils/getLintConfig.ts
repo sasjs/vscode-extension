@@ -1,52 +1,80 @@
 import * as path from 'path'
 import * as os from 'os'
-import { workspace } from 'vscode'
+import { workspace, Uri } from 'vscode'
 import {
   LintConfig,
   DefaultLintConfiguration,
   lintSchemaUrl
 } from '@sasjs/lint'
 import { readFile } from './file'
-import { fileExists } from '@sasjs/utils'
+import { configFileExists } from './configFileExists'
+
+const configRoots = new WeakMap<LintConfig, string>()
 
 /**
- * The rules in force, from the nearest `.sasjslint` and the extension setting.
- *
- * A file that is not there is not an error: the setting, then the defaults, are
- * the documented fallbacks. A file that is there and cannot be read or parsed
- * is an error: the rules the project states are not the rules that would be
- * applied, so the caller is told (and stops) instead of being handed a
- * configuration nobody wrote. That is the same choice `sasjs lint` makes, with
- * the same message.
+ * The nearest `.sasjslint` above the document, then the home and editor settings.
+ * A malformed or unreadable selected configuration must stop the operation.
  */
-export const getLintConfig = async (): Promise<LintConfig> => {
-  const projectConfigPath = path.join(process.projectDir, '.sasjslint')
+export const getLintConfig = async (filePath?: string): Promise<LintConfig> => {
+  const uri = filePath ? Uri.file(filePath) : undefined
+  const workspaceRoot = uri ? workspace.getWorkspaceFolder(uri)?.uri.fsPath : undefined
+  let directory = filePath ? path.dirname(filePath) : process.projectDir
+  let lintConfigPath: string | undefined
+
+  while (true) {
+    const candidate = path.join(directory, '.sasjslint')
+    if (await configFileExists(candidate)) {
+      lintConfigPath = candidate
+      break
+    }
+    const parent = path.dirname(directory)
+    if (parent === directory) {
+      break
+    }
+    directory = parent
+  }
+
   const homeConfigPath = path.join(os.homedir(), '.sasjslint')
+  if (!lintConfigPath && await configFileExists(homeConfigPath)) {
+    lintConfigPath = homeConfigPath
+  }
 
-  const lintConfigPath = (await fileExists(projectConfigPath))
-    ? projectConfigPath
-    : homeConfigPath
-
-  if (!(await fileExists(lintConfigPath))) {
+  if (!lintConfigPath) {
     let config = DefaultLintConfiguration
 
-    const extConfig = workspace.getConfiguration('sasjs-for-vscode')
-    const lintConfig = extConfig.get('lintConfig') as Object
+    const extConfig = workspace.getConfiguration('sasjs-for-vscode', uri)
+    const lintConfig = extConfig.get('lintConfig') as Object | undefined
 
-    if (Object.keys(lintConfig).length) {
+    if (lintConfig && Object.keys(lintConfig).length) {
       config = { ...config, ...lintConfig }
     }
 
-    return new LintConfig(config)
+    const result = new LintConfig(config)
+    configRoots.set(result, workspaceRoot || (filePath ? path.dirname(filePath) : process.projectDir))
+    return result
   }
 
-  // The file is there, so a read failure is reported rather than treated as
-  // "no configuration" - an unreadable file substituted with the defaults is
-  // the same silent rule change this throws for when the file will not parse.
-  return new LintConfig(
+  const result = new LintConfig(
     parseLintConfig(await readFile(lintConfigPath), lintConfigPath)
   )
+  // A home fallback for a file elsewhere must not anchor its ignores to home.
+  const selectedRoot = path.dirname(lintConfigPath)
+  const relative = filePath && path.relative(selectedRoot, filePath)
+  const isHomeFallback = lintConfigPath === homeConfigPath && workspaceRoot && workspaceRoot !== os.homedir()
+  configRoots.set(result, isHomeFallback
+    ? workspaceRoot
+    : relative && (path.isAbsolute(relative) || relative === '..' || relative.startsWith(`..${path.sep}`))
+      ? (workspaceRoot || path.dirname(filePath!))
+      : selectedRoot)
+  return result
 }
+
+export const getWorkspaceIgnoreRoot = (filePath: string, fallback: string): string =>
+  workspace.getWorkspaceFolder(Uri.file(filePath))?.uri.fsPath || fallback
+
+/** The directory from which the selected configuration's ignore rules apply. */
+export const getLintConfigRoot = (config: LintConfig): string =>
+  configRoots.get(config) || process.projectDir
 
 /**
  * Parses a `.sasjslint`, naming the file and the reason when it is not JSON.
