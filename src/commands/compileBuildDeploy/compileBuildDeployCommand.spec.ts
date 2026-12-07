@@ -1,4 +1,5 @@
 import * as path from 'path'
+import { execFileSync } from 'child_process'
 import * as vscode from 'vscode'
 import { build, compile, compileSingleFile, deploy } from '@sasjs/cli/build/commands'
 import { isTestFile } from '@sasjs/utils'
@@ -81,10 +82,15 @@ function deferred() {
 }
 
 test('installed CLI exposes the command entry points used by the extension', () => {
-  const actual = jest.requireActual('@sasjs/cli/build/commands')
-  for (const name of ['compile', 'compileSingleFile', 'build', 'deploy']) {
-    expect(actual[name]).toEqual(expect.any(Function))
-  }
+  // Use Node's native loader rather than Jest's VM loader, which cannot load
+  // the CLI's transitive ESM dependencies without experimental VM modules.
+  const script = `
+    const actual = require('@sasjs/cli/build/commands')
+    for (const name of ['compile', 'compileSingleFile', 'build', 'deploy']) {
+      if (typeof actual[name] !== 'function') throw new Error(name + ' is not a function')
+    }
+  `
+  expect(() => execFileSync(process.execPath, ['-e', script], { cwd: process.cwd() })).not.toThrow()
 })
 
 test('registered project command awaits compile then build then deploy and reports success', async () => {
