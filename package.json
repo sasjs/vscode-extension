@@ -336,8 +336,8 @@
   },
   "dependencies": {
     "@sasjs/adapter": "6.3.2",
-    "@sasjs/cli": "10.11.0",
-    "@sasjs/lint": "5.5.12",
+    "@sasjs/cli": "10.12.0",
+    "@sasjs/lint": "5.6.0",
     "@sasjs/sas-language": "0.9.1",
     "@sasjs/utils": "4.13.3",
     "axios": "1.21.1",
