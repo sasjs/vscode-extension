@@ -55,8 +55,8 @@ test('workflow packages, attests, publishes, gates, attaches and publishes the r
   assert.match(workflow, /VSIX="\$\(node -p 'require\("\.\/package\.json"\)\.name'\)-\$\{VERSION\}\.vsix"/)
   const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
   const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'))
-  assert.equal(pkg.devDependencies['@sasjs/release'], '0.19.1')
-  assert.equal(lock.packages[''].devDependencies['@sasjs/release'], '0.19.1')
+  assert.equal(pkg.devDependencies['@sasjs/release'], '0.20.0')
+  assert.equal(lock.packages[''].devDependencies['@sasjs/release'], '0.20.0')
 })
 
 test('a mismatch stops the workflow before GitHub attachment or release publication', () => {
