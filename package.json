@@ -335,12 +335,12 @@
     "vscode-textmate": "9.3.2"
   },
   "dependencies": {
-    "@sasjs/adapter": "6.3.2",
+    "@sasjs/adapter": "6.4.1",
     "@sasjs/cli": "10.12.0",
     "@sasjs/lint": "5.6.0",
     "@sasjs/sas-language": "0.9.1",
     "@sasjs/utils": "4.13.3",
-    "axios": "1.21.1",
+    "axios": "1.23.0",
     "dotenv": "18.0.10",
     "ignore": "7.0.14",
     "node-graphviz": "0.1.1",
@@ -348,8 +348,8 @@
     "vscode-languageclient": "11.0.0"
   },
   "overrides": {
-    "@sasjs/adapter": "6.3.2",
-    "axios": "1.21.1",
+    "@sasjs/adapter": "6.4.1",
+    "axios": "1.23.0",
     "follow-redirects": "^1.16.2",
     "form-data": "4.0.6",
     "minimatch": "^11.0.1",
