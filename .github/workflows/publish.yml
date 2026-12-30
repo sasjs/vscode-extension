@@ -387,7 +387,7 @@ jobs:
       - name: Attest the VSIX
         id: attest
         if: steps.bind.outputs.mode == 'sign'
-        uses: sasjs/release/.github/actions/attest-assets@50aa817d263594d824d20af3498ea593352c78d2 # v0.19.1
+        uses: sasjs/release/.github/actions/attest-assets@2129dcacdb792ac01436941b2b46b491c74160e2 # v0.22.0
         with:
           version: ${{ needs.build.outputs.version }}
           subject-path: dist/${{ needs.build.outputs.vsix }}
